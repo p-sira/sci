@@ -48,6 +48,7 @@ pub mod linalg;
 pub mod operations;
 
 // Private names used by the array and solver implementations.
+#[cfg(any(feature = "npz", feature = "solver"))]
 use construct::from_coo;
 #[cfg(feature = "npz")]
 use construct::from_csr;
