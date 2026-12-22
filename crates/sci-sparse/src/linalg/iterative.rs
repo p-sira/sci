@@ -500,7 +500,6 @@ fn short(
     let mut pt = vec![0.; n];
     let mut u = vec![0.; n];
     let mut q = vec![0.; n];
-    let mut v = vec![0.; n];
     let mut rho_prev = 1.;
     for iter in 0..o.maxiter {
         let z = pre(o, &r, false)?;
@@ -551,7 +550,7 @@ fn short(
                         }?;
                     }
                 }
-                v = mv(a, &pre(o, &p, false)?, false)?;
+                let v = mv(a, &pre(o, &p, false)?, false)?;
                 let alpha = ratio(rho, dot(&shadow, &v)?)?;
                 for i in 0..n {
                     q[i] = match u[i] - alpha * v[i] {

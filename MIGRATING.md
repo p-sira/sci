@@ -1,12 +1,27 @@
-# Migrating to Sci 0.3 (unreleased)
+# Migrating to Sci 0.3
 
-The upcoming 0.3.0 release is unreleased. Workspace packages advance one minor
-version: `0.2.x` becomes `0.3.0`,
-while `sci-io` and `sci-sparse` advance from `0.1.x` to `0.2.0`.
+Upgrade `sci`, `sci-core`, and the domain crates from `0.2.x` to `0.3.0`.
+The exceptions are `sci-io` and `sci-sparse`, which advance to `0.2.0`,
+and the new `sci-graph` crate, which starts at `0.1.0`.
 Use matching workspace releases so shared error and numerical types agree.
 
 Sci uses SciPy for independent numerical references. Its public API follows
 Rust types and ownership; SciPy inventory names do not require extra exports.
+
+## Selecting features
+
+The default `sci` build includes all modules. If you disable defaults, enable
+the following features to retain the capabilities you used in 0.2. Each
+feature enables its parent module.
+
+| Capability | Facade feature | Direct crate feature |
+| --- | --- | --- |
+| FFTLog transforms | `fft-hankel` | `sci-fft/hankel` |
+| Matrix Market | `io-matrix-market` | `sci-io/matrix-market` |
+| WAV | `io-wav` | `sci-io/wav` |
+| MATLAB | `io-matlab` | `sci-io/matlab` |
+| Sparse NPZ | `sparse-npz` | `sci-sparse/npz` |
+| Graph algorithms | `graph` | Depend on `sci-graph` directly |
 
 ## Numerical-family modules throughout the workspace (breaking)
 
@@ -45,8 +60,8 @@ Cargo feature selections are required by this namespace migration.
 
 ## Special-function family modules (breaking)
 
-All 362 formerly root-exported numerical functions are assigned to public
-mathematical-family modules in 0.3.0: `gamma`, `beta`, `bessel`, `orthogonal`,
+Sci 0.3 exports 361 numerical functions across 12 public families. These are
+`gamma`, `beta`, `bessel`, `orthogonal`,
 `hypergeometric`, `wave`, `integrals`, `zeta`, `probability`, `elementary`,
 `combinatorics`, and `elliptic`. The existing `complex` module retains its
 qualified complex APIs. There are **no root-level numerical functions, aliases,
@@ -224,12 +239,12 @@ the old spelling while Rust tests call the canonical API.
 
 | Removed name | Replacement |
 | --- | --- |
-| `stats::kstest(x, y, alternative)` | `stats::ks_2samp(x, y, alternative)`; use `ks_1samp` for a continuous null |
+| `stats::kstest(x, y, alternative)` | `stats::goodness::ks_2samp(x, y, alternative)`; use `stats::goodness::ks_1samp` for a continuous null |
 | `special::psi(x)` | `special::gamma::digamma(x)` |
 | `special::assoc_laguerre(x, n, k)` | `special::orthogonal::eval_genlaguerre(n, k, x)` (arguments reordered) |
 | `special::ellipf(phi, m)` | `special::elliptic::ellipkinc(phi, m)` |
 | `linalg::ishermitian(&a, atol, rtol)` | `linalg::basic::issymmetric(&a, atol, rtol)` for real matrices |
-| `signal::closest_STFT_dual_window` | `signal::closest_stft_dual_window` |
+| `signal::closest_STFT_dual_window` | `signal::utilities::closest_stft_dual_window` |
 | `c_roots` | `roots_chebyc` |
 | `cg_roots` | `roots_gegenbauer` |
 | `h_roots` | `roots_hermite` |

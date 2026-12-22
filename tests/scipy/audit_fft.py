@@ -21,7 +21,8 @@ counts=Counter(c['api'] for c in cases)
 assert set(counts)==exported
 assert all(counts[name]>=4 for name in exported)
 tests=(ROOT/'tests/fft_extended.rs').read_text()
-for name in exported:assert f'f::{name}(' in tests,(name,'missing public test')
+for name in exported:
+    assert re.search(rf'\bf::(?:fourier|real|hankel|utilities)::{name}\(', tests), (name, 'missing public test')
 remaining=names-exported
 report=(ROOT/'function_coverages/FFT_COVERAGE.md').read_text()
 assert all(f'`{name}`' in report for name in remaining)
@@ -35,7 +36,7 @@ counts=Counter(c['api'] for c in cases)
 assert set(counts)==periodic
 assert all(counts[name]>=4 for name in periodic)
 tests=(ROOT/'tests/fft_periodic.rs').read_text()
-for name in periodic:assert f'f::{name}(' in tests,(name,'missing public test')
+for name in periodic:assert f'f::utilities::{name}(' in tests,(name,'missing public test')
 assert all(f'`{name}`' in report for name in periodic)
 text=(ROOT/'function_coverages/scipy_function_list/scipy.fftpack.md').read_text()
 main=text.split('### scipy.fftpack\n',1)[1].split('### scipy.fftpack.convolve',1)[0]

@@ -49,7 +49,8 @@ for module,names in implemented.items():
     assert names<=available,(module,names-available)
     counter=Counter(aliases.get(c['api'], c['api']) for c in (constants if module=="constants" else cases) if module=="constants" or c['module']==module)
     assert set(counter)==names,(module,names-set(counter))
-    prefix={"constants":"c","integrate":"i","interpolate":"p","cluster":"vq"}[module]
+    prefix={"constants":"c","integrate":"i::(?:sampled|quadrature)",
+            "interpolate":"p::(?:polynomial|spline|fitting|multidimensional)","cluster":"vq"}[module]
     for name in names:
         assert counter[name]>=2,(module,name,counter[name])
         assert re.search(rf"\b{prefix}::{name}\(",tests),(module,name,"missing public test dispatch")

@@ -46,16 +46,20 @@ NPZ interchange. With `default-features = false`, select these separately:
 
 | Feature | Additional capability |
 | --- | --- |
-| `fft-hankel` | `fft::{fht, ifht, fhtoffset}` using FFTLog |
+| `fft-hankel` | `fft::hankel::{fht, ifht, fhtoffset}` using FFTLog |
 | `io-matrix-market` | Matrix Market files |
 | `io-wav` | WAV audio |
 | `io-matlab` | Dense numeric MATLAB Level-5 files |
 | `sparse-npz` | Sparse NPZ reading and writing |
+| `linalg-faer` | faer storage adapters |
+| `linalg-nalgebra` | nalgebra storage adapters |
+| `linalg-ndarray` | ndarray storage adapters |
 
 Each feature enables its parent module. All FFT transforms avoid XSF; `io` provides
-shared I/O types without codecs; `sparse` avoids ZIP and compression. Domain
-crates retain their full default APIs; use their `hankel`, `matrix-market`,
-`wav`, `matlab`, and `npz` features for the same selection. Cargo combines
+shared I/O types without codecs; `sparse` avoids ZIP and compression. The
+[migration guide](MIGRATING.md#selecting-features) lists the corresponding
+domain crate features. Direct `sci-linalg` users get the faer adapter by
+default and can opt into `nalgebra` and `ndarray`. Cargo combines
 features requested by all dependencies in a build.
 
 Rust 1.89 or later is required. Special-function kernels are implemented in pure Rust; no C++ compiler or

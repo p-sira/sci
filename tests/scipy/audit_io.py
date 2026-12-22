@@ -17,10 +17,11 @@ deferred={'hb_read','hb_write','readsav','loadarff','varmats_from_mat'}
 assert set(supported).isdisjoint(deferred)
 assert names==set(supported)|deferred,(names,set(supported)|deferred)
 tests=(ROOT/'tests/io.rs').read_text()
+prefixes = {'market': 'io::matrix_market', 'matlab': '(?:mat|io::matlab)', 'wavfile': 'wav'}
 for name,module in supported.items():
     source=(ROOT/f'crates/sci-io/src/{module}.rs').read_text()
     assert re.search(rf'pub fn {name}\b',source),name
-    assert re.search(rf'\b(?:io|mat|wav)::{name}\(',tests),name
+    assert re.search(rf'\b{prefixes[module]}::{name}\(',tests),name
 report=(ROOT/'function_coverages/IO_COVERAGE.md').read_text()
 for name in names:assert name in report,name
 assert len(names)==14
