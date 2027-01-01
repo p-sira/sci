@@ -918,7 +918,7 @@ pub fn kve<T: sci_core::Float>(v: T, x: T) -> T {
 /// the private algorithm; correct rounding is not guaranteed.
 #[numeric_literals::replace_float_literals(T::from(literal).unwrap())]
 pub fn j0<T: sci_core::Float>(x: T) -> T {
-    ::bessel::j0(x)
+    crate::backend::cyl_bessel_j0(x).unwrap_or(T::nan())
 }
 
 /// Bessel function J₁(x).
@@ -1607,6 +1607,11 @@ pub fn itmodstruve0(x: f64) -> f64 {
 /// with scaled Bessel evaluation outside the series region.
 #[numeric_literals::replace_float_literals(T::from(literal).unwrap())]
 pub fn hyp0f1<T: sci_core::Float>(b: T, x: T) -> T {
+    if let (Some(v), Some(z)) = (b.to_f64(), x.to_f64())
+        && let Some(value) = crate::backend::short_0f1(v, z).and_then(T::from)
+    {
+        return value;
+    }
     ::hypergeometric::hyp0f1(b, x)
 }
 
@@ -1693,7 +1698,7 @@ pub fn hyp1f1(a: f64, b: f64, x: f64) -> f64 {
 /// Finite real inputs with `abs(a), abs(b), abs(c) <= 100000`. Series and continuation
 /// iterations are bounded; unsupported real continuations return NaN.
 pub fn hyp2f1(a: f64, b: f64, c: f64, x: f64) -> f64 {
-    ::hypergeometric::hyp2f1(a, b, c, x)
+    crate::backend::short_2f1(a, b, c, x).unwrap_or_else(|| ::hypergeometric::hyp2f1(a, b, c, x))
 }
 
 /// Tricomi function `U(a,b,x)`, solving `x y″ + (b−x)y′ − a y = 0`.
@@ -4207,6 +4212,13 @@ pub fn legendre_p<T: sci_core::Float>(n: i32, x: T) -> T {
 ///
 /// - [SciPy assoc_legendre_p](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.assoc_legendre_p.html).
 pub fn assoc_legendre_p(n: i32, m: i32, x: f64) -> f64 {
+    if m >= 0
+        && (1e-5..1.0).contains(&x.abs())
+        && let Some(value) =
+            crate::backend::associated_direct(n as u32, m, x, ((1.0 - x) * (1.0 + x)).sqrt(), false)
+    {
+        return value;
+    }
     ::orthogonal::assoc_legendre_p(n, m, x).unwrap_or(f64::NAN)
 }
 
@@ -4268,6 +4280,9 @@ pub fn lqn(n: usize, x: f64) -> Result<(Vec<f64>, Vec<f64>)> {
     if n <= 4096 && (!x.is_finite() || x.abs() == 1.0) {
         let value = if x.abs() == 1.0 { 1e300 } else { f64::NAN };
         return Ok((vec![value; n + 1], vec![value; n + 1]));
+    }
+    if let Some(table) = crate::backend::legacy::interior_legendre_q(n, x) {
+        return Ok(table);
     }
     ::orthogonal::lqn(n, x).map_err(super::polynomials::external_orthogonal_error)
 }

@@ -141,12 +141,15 @@ pub fn ndtr(a: f64) -> f64 {
     }
 
     if z < M_SQRT1_2 {
-        0.5 + 0.5 * erf(x)
-    } else if x > 0.0 {
-        1.0 - 0.5 * erfc(z)
-    } else {
-        0.5 * erfc(z)
+        return 0.5 + 0.5 * erf_unit(x);
     }
+    let tail = 0.5
+        * if z < 1.0 {
+            1.0 - erf_unit(z)
+        } else {
+            erfc_large(z)
+        };
+    if x > 0.0 { 1.0 - tail } else { tail }
 }
 
 // $$\mathrm{erfc}(x)= 1 - \mathrm{erf}(x) = \frac{2}{\sqrt{\pi}}\int_{x}^{\infty}{\exp(-t^2)\,dt}$$
@@ -160,9 +163,14 @@ pub fn erfc(a: f64) -> f64 {
     let x = a.abs();
 
     if x < 1.0 {
-        return 1.0 - erf(a);
+        return 1.0 - erf_unit(a);
     }
+    erfc_large(a)
+}
 
+// The callers have already handled NaN and |a| < 1.
+fn erfc_large(a: f64) -> f64 {
+    let x = a.abs();
     let z = -a * a;
 
     if z < -MAXLOG {
@@ -211,19 +219,17 @@ fn gaussian_tail(left: f64, right: f64, factor: f64) -> f64 {
 }
 
 pub fn erf(x: f64) -> f64 {
-    if x.is_nan() {
-        //sf_error("erf", SF_ERROR_DOMAIN, NULL);
-        f64::NAN
-    } else if x < 0.0 {
-        -erf(-x)
-    } else if x > 1.0 {
-        // Original had x.abs() > 1.0, but since negative x is
-        // captured in previous case, abs function was removed
-        1.0 - erfc(x)
+    if x.abs() <= 1.0 {
+        erf_unit(x)
     } else {
-        let z = x * x;
-        x * polevl(z, &T, 4) / p1evl(z, &U, 5)
+        (1.0 - erfc(x.abs())).copysign(x)
     }
+}
+
+#[inline]
+fn erf_unit(x: f64) -> f64 {
+    let z = x * x;
+    x * polevl(z, &T, 4) / p1evl(z, &U, 5)
 }
 
 /// Positive-axis exp(x*x)*erfc(x) using the same rational approximation as erfc.

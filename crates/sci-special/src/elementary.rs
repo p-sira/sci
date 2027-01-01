@@ -789,8 +789,10 @@ pub fn stirling2(n: u32, k: u32) -> f64 {
     }
     let mut row = vec![0.0; k as usize + 1];
     row[0] = 1.0;
+    // Only entries that can reach column k in the remaining rows contribute.
     for i in 1..=n {
-        for j in (1..=k.min(i)).rev() {
+        let first = k.saturating_sub(n - i).max(1);
+        for j in (first..=k.min(i)).rev() {
             row[j as usize] = f64::from(j) * row[j as usize] + row[j as usize - 1];
         }
         row[0] = 0.0;

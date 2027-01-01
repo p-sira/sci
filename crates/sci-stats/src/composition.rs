@@ -247,12 +247,16 @@ fn order_evaluate(d: OrderStatisticDistribution, x: f64, op: Operation) -> Resul
         }
     }
 }
+#[inline]
 pub(super) fn evaluate(distribution: DistributionSpec, x: f64, op: Operation) -> Result<f64> {
-    if x.is_nan() {
-        return Err(Error::InvalidInput("distribution argument must not be NaN"));
-    }
-    if matches!(op, Operation::Ppf) {
-        probability_check(x)?;
+    // Native distributions validate the argument in their own dispatcher.
+    if !matches!(distribution, DistributionSpec::Base(_)) {
+        if x.is_nan() {
+            return Err(Error::InvalidInput("distribution argument must not be NaN"));
+        }
+        if matches!(op, Operation::Ppf) {
+            probability_check(x)?;
+        }
     }
     match distribution {
         DistributionSpec::Base(d) => distributions::evaluate(d, x, op),

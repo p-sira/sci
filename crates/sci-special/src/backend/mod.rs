@@ -53,6 +53,7 @@ pub use legendre::*;
 mod double_double;
 mod hypergeometric;
 pub use hypergeometric::hyp0f1;
+pub(crate) use hypergeometric::{short_0f1, short_2f1};
 
 mod struve;
 pub use struve::*;

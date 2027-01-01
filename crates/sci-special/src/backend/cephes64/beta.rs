@@ -62,7 +62,7 @@ const ASYMP_FACTOR: f64 = 1e6;
 // Stirling, or infinite-argument handling. Keep its 2..3 Cephes rational
 // approximation local so the three evaluations inline into the caller.
 #[inline(always)]
-fn gamma_moderate_positive(mut x: f64) -> f64 {
+pub(crate) fn gamma_moderate_positive(mut x: f64) -> f64 {
     let mut scale = 1.0;
     while x >= 3.0 {
         x -= 1.0;

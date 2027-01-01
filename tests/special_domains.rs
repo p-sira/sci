@@ -723,3 +723,46 @@ fn mathieu_characteristic_values_match_references_across_starting_guesses() {
         );
     }
 }
+
+// mpmath at 70 decimal digits, rounded to binary64. Test both sides of
+// the Pfaff switch and the largest argument of the compensated 0F1 series.
+#[test]
+fn hypergeometric_series_near_dispatch_boundaries() {
+    for (b, z, expected) in [
+        (0.5, -12.0, 0.7990889914773193),
+        (2.25, -10.0, -0.07384210783953771),
+    ] {
+        let actual = s::hypergeometric::hyp0f1(b, z);
+        assert!((actual / expected - 1.0_f64).abs() < 4e-15);
+    }
+    for (a, b, c, x, expected) in [
+        (1.75, -1.375, 0.625, -1.0, 5.827409482385947),
+        (-1.99, 1.875, 0.5, -0.25, 3.3076009062688074),
+        (0.75, 1.5, 2.125, 0.875, 2.5928363846122644),
+    ] {
+        for (p, q) in [(a, b), (b, a)] {
+            let actual = s::hypergeometric::hyp2f1(p, q, c, x);
+            assert!((actual / expected - 1.0).abs() < 1e-13);
+        }
+    }
+}
+
+#[test]
+fn poisson_tails_remain_resolved_when_the_complement_rounds_to_one() {
+    // Independent 70-digit regularized incomplete gamma values. The first
+    // count is fractional to exercise flooring at the recurrence boundary.
+    let tiny = s::probability::pdtrc(31.75_f64, 0.5);
+    assert!((tiny / 5.449400304668087e-46 - 1.0).abs() < 4e-15);
+    let lower = s::probability::pdtr(0.0_f64, 32.0);
+    assert_eq!(lower, (-32.0_f64).exp());
+    let upper = s::probability::pdtrc(31.0_f64, 32.0);
+    assert!((upper - 0.5235116945237414).abs() < 2e-15);
+}
+
+#[test]
+fn interior_legendre_q_values_and_slopes_at_the_degree_limit() {
+    // mpmath legenq and its numerical derivative at 70 decimal digits.
+    let (q, d) = s::orthogonal::lqn(64, 0.875).unwrap();
+    assert!((q[64] + 0.08545783767693821).abs() < 2e-15);
+    assert!((d[64] - 27.469660563339914).abs() < 2e-13);
+}

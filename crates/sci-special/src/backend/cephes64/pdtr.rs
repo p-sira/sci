@@ -51,12 +51,50 @@ use sci_core::Float;
 use crate::backend::cephes64::igam::{igam, igamc};
 use crate::backend::cephes64::igami::igamci;
 
+// For small counts, sum the shorter side directly using the Poisson
+// mass recurrence. Complement only the larger probability, so a tiny tail
+// never comes from subtracting nearly equal numbers.
+fn small_poisson(k: usize, mean: f64, survival: bool) -> f64 {
+    let mut mass = (-mean).exp();
+    let lower = (k + 1) as f64 <= mean;
+    let probability = if lower {
+        let mut sum = mass;
+        for j in 1..=k {
+            mass *= mean / j as f64;
+            sum += mass;
+        }
+        sum
+    } else {
+        for j in 1..=k + 1 {
+            mass *= mean / j as f64;
+        }
+        let mut sum = mass;
+        // For mean <= 32, ratios are below 1/2 beyond index 64.
+        for j in k + 2..=160 {
+            mass *= mean / j as f64;
+            let next = sum + mass;
+            if next == sum {
+                break;
+            }
+            sum = next;
+        }
+        sum
+    };
+    if lower == survival {
+        1.0 - probability
+    } else {
+        probability
+    }
+}
+
 pub fn pdtrc(k: f64, m: f64) -> f64 {
     if k < 0.0 || m < 0.0 {
         //sf_error("pdtrc", SF_ERROR_DOMAIN, NULL);
         f64::NAN
     } else if m == 0.0 {
         0.0
+    } else if k < 32.0 && m <= 32.0 {
+        small_poisson(k as usize, m, true)
     } else {
         let v = k.floor() + 1.0;
         igam(v, m)
@@ -71,6 +109,8 @@ pub fn pdtr(k: f64, m: f64) -> f64 {
         f64::NAN
     } else if m == 0.0 {
         1.0
+    } else if k < 32.0 && m <= 32.0 {
+        small_poisson(k as usize, m, false)
     } else {
         let v = k.floor() + 1.0;
         igamc(v, m)

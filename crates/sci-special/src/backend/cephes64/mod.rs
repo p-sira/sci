@@ -30,6 +30,7 @@ mod psi;
 pub use crate::backend::cephes64::psi::psi;
 mod beta;
 pub use crate::backend::cephes64::beta::{beta, lbeta};
+pub(crate) use beta::gamma_moderate_positive;
 mod incbet;
 pub use crate::backend::cephes64::incbet::incbet;
 mod incbi;

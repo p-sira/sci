@@ -396,7 +396,10 @@ pub fn gammainc<T: sci_core::Float>(a: T, x: T) -> T {
 /// - [NIST DLMF](https://dlmf.nist.gov/4.13).
 #[numeric_literals::replace_float_literals(T::from(literal).unwrap())]
 pub fn lambertw<T: sci_core::Float>(x: T) -> T {
-    crate::backend::lambertw0(x).unwrap_or(T::nan())
+    x.to_f64()
+        .map(crate::backend::principal_lambert_w)
+        .and_then(T::from)
+        .unwrap_or_else(T::nan)
 }
 
 /// Computes W₋₁(x), the real solution of `w exp(w) = x` with `w <= −1`.

@@ -2,6 +2,84 @@
 use crate::backend::{StrErr, double_double::Dd};
 use sci_core::Float;
 
+// For b >= 1/2 and |z| <= 12, term k is bounded by 48^k/(2k)!.
+// Evaluate the small tail in binary64 and use compensated Horner steps
+// for the cancellation-sensitive leading terms. The k=16 bound is <4e-9
+// and the k=29 bound is <1e-29. Leave near-zeros to the full series.
+pub(crate) fn short_0f1(b: f64, z: f64) -> Option<f64> {
+    if !(0.5..=128.0).contains(&b) || !(-12.0..0.0).contains(&z) {
+        return None;
+    }
+    let mut tail = 1.0;
+    for k in (17..=28).rev() {
+        tail = 1.0 + tail * (z / ((b + (k - 1) as f64) * k as f64));
+    }
+    // Carry the residual of 1 + z*tail/denominator into the next step.
+    // The two fused operations recover multiplication and division errors.
+    let mut error = 0.0;
+    for k in (1..=16).rev() {
+        let d = Dd::sum(b, (k - 1) as f64).mul_small(k as f64);
+        let product = z * tail;
+        let q = product / d.hi;
+        let residual = z.mul_add(tail, -product) + (-q).mul_add(d.hi, product);
+        let next = Dd::sum(1.0, q);
+        error = next.lo + (residual + (z * error - q * d.lo)) / d.hi;
+        tail = next.hi;
+    }
+    let value = tail + error;
+    (value.abs() > 1e-6).then_some(value)
+}
+
+// For small parameters, bound the tail of the compensated defining series
+// directly. Keep the backend's 8 eps per step roundoff budget and 1e-13 target.
+pub(crate) fn short_2f1(a: f64, b: f64, c: f64, x: f64) -> Option<f64> {
+    if !(-2.0..=2.0).contains(&a)
+        || !(-2.0..=2.0).contains(&b)
+        || !(0.5..=128.0).contains(&c)
+        || !(-1.0..=0.875).contains(&x)
+    {
+        return None;
+    }
+    if x == 0.0 || a == 0.0 || b == 0.0 {
+        return Some(1.0);
+    }
+    // Pfaff's transformation halves the maximum argument for negative x.
+    // Transform the larger parameter to keep the new numerator small.
+    let (a, b) = (a.min(b), a.max(b));
+    let (b, z) = if x < -0.25 {
+        (c - b, x / (x - 1.0))
+    } else {
+        (b, x)
+    };
+    let (mut term, mut sum, mut correction, mut weighted) = (1.0, 1.0, 0.0, 1.0);
+    for k in 0..256 {
+        let n = k as f64;
+        term *= (a + n) * (b + n) * z / ((c + n) * (n + 1.0));
+        let adjusted = term - correction;
+        let next = sum + adjusted;
+        correction = (next - sum) - adjusted;
+        sum = next;
+        weighted += (n + 2.0) * term.abs();
+        if k >= 1 && term.abs() <= 1e-14 * sum.abs() {
+            // Each subsequent positive factor ratio lies between its next
+            // value and one. Reject cancellation before applying the prefactor.
+            let j = n + 1.0;
+            let ratio = z.abs() * ((j + a) / (j + 1.0)).max(1.0) * ((j + b) / (j + c)).max(1.0);
+            if ratio < 1.0 && term.abs() * ratio <= 1e-14 * sum.abs() * (1.0 - ratio) {
+                if 8.0 * f64::EPSILON * weighted > 8e-14 * sum.abs() {
+                    return None;
+                }
+                return Some(if z == x {
+                    sum
+                } else {
+                    (1.0 - x).powf(-a) * sum
+                });
+            }
+        }
+    }
+    None
+}
+
 const ERROR: StrErr =
     "hyp0f1: Requires finite arguments and a parameter outside the nonpositive integers.";
 

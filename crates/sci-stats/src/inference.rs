@@ -120,18 +120,28 @@ fn rescale_ratio(value: f64, numerator: f64, denominator: f64) -> Result<f64> {
     }
 }
 pub(super) fn correlation(x: &[f64], y: &[f64]) -> Result<f64> {
-    let a = centered(x)?;
-    let b = centered(y)?;
+    correlate_with(x)?(y)
+}
+
+// Reuse the fixed standardized quantiles across a power-transform search.
+pub(super) fn correlate_with(x: &[f64]) -> Result<impl Fn(&[f64]) -> Result<f64> + use<>> {
+    let mut a = centered(x)?;
     let aa = a.iter().map(|v| v * v).sum::<f64>().sqrt();
-    let bb = b.iter().map(|v| v * v).sum::<f64>().sqrt();
-    if aa == 0. || bb == 0. {
-        return Ok(f64::NAN);
+    if aa != 0. {
+        a.iter_mut().for_each(|v| *v /= aa);
     }
-    Ok(a.iter()
-        .zip(b)
-        .map(|(u, v)| (u / aa) * (v / bb))
-        .sum::<f64>()
-        .clamp(-1., 1.))
+    Ok(move |y: &[f64]| {
+        let b = centered(y)?;
+        let bb = b.iter().map(|v| v * v).sum::<f64>().sqrt();
+        if aa == 0. || bb == 0. {
+            return Ok(f64::NAN);
+        }
+        Ok(a.iter()
+            .zip(b)
+            .map(|(u, v)| u * (v / bb))
+            .sum::<f64>()
+            .clamp(-1., 1.))
+    })
 }
 /// One-sample t-test `t=(mean(x)−μ₀)/sqrt(var(x,1)/n)`, df=n−1.
 ///

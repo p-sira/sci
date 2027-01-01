@@ -203,11 +203,15 @@ pub fn j0(x: f64) -> f64 {
     let z = 25.0 / (x * x);
     let p = polevl(z, &PP, 6) / polevl(z, &PQ, 6);
     let q = polevl(z, &QP, 7) / p1evl(z, &QQ, 7);
-    if x < 10.0 {
-        let phase = x - M_PI_4;
-        return (p * phase.cos() - w * q * phase.sin()) * SQ2OPI / x.sqrt();
-    }
-    ((p + w * q) * x.cos() + (p - w * q) * x.sin()) * 0.56418958354775628695 / x.sqrt()
+    // Keep a single paired range reduction. At large x, shift the
+    // coefficients instead of subtracting pi/4 from the argument.
+    let (phase, a, b, scale) = if x < 10.0 {
+        (x - M_PI_4, p, -w * q, SQ2OPI)
+    } else {
+        (x, p + w * q, p - w * q, 0.56418958354775628695)
+    };
+    let (sin, cos) = phase.sin_cos();
+    (a * cos + b * sin) * scale / x.sqrt()
 }
 
 /*                                                     y0() 2  */

@@ -1624,64 +1624,37 @@ pub(crate) fn sph_legendre_p_all(n: usize, m: usize, x: f64) -> Vec<Vec<f64>> {
 pub(crate) fn sph_harm_y_all(n: usize, m: usize, theta: f64, phi: f64) -> Vec<Vec<Complex64>> {
     super::legendre::sph_harm_table(n, m, theta, phi)
 }
-pub(crate) fn legendre_q_all(n: usize, x: f64) -> (Vec<f64>, Vec<f64>) {
+// Use the interior recurrence only on short tables away from the endpoints.
+pub(crate) fn interior_legendre_q(n: usize, x: f64) -> Option<(Vec<f64>, Vec<f64>)> {
+    if !(1..=64).contains(&n) || x == 0.0 || x.abs() >= 0.9 {
+        return None;
+    }
     let mut values = vec![0.0; n + 1];
     let mut slopes = vec![0.0; n + 1];
-    // For short degree tables in the interior, evaluate the Q_n recurrence
-    // directly. The general associated-Q routine first initializes both
-    // arrays and then computes the m=0 values through several unused order
-    // branches. Reuse the two output vectors and a single denominator here.
-    //
-    // Keep the established routine for x=±0, near the branch endpoints and
-    // higher degrees to preserve its special-value and precision behavior.
-    if (1..=64).contains(&n) && x != 0.0 && x.abs() < 0.9 {
-        // k = 2..=64; precompute the two fixed recurrence ratios so the hot
-        // degree loop uses multiplications instead of a division per term.
-        const RATIOS: [(f64, f64); 63] = {
-            let mut ratios = [(0.0, 0.0); 63];
-            let mut i = 0;
-            while i < ratios.len() {
-                let k = (i + 2) as f64;
-                ratios[i] = ((2.0 * k - 1.0) / k, (k - 1.0) / k);
-                i += 1;
-            }
-            ratios
-        };
-        let reciprocal = 1.0 / ((1.0 - x) * (1.0 + x));
-        // Match the inexpensive logarithmic initializer of lqmns; atanh()
-        // may dispatch through a slower libm path on some targets.
-        values[0] = 0.5 * ((x + 1.0) / (x - 1.0)).abs().ln();
-        values[1] = x * values[0] - 1.0;
-        slopes[0] = reciprocal;
-        slopes[1] = (values[0] - x * values[1]) * reciprocal;
-        for (index, &(a, b)) in RATIOS[..n - 1].iter().enumerate() {
-            let degree = index + 2;
-            let next = a * x * values[degree - 1] - b * values[degree - 2];
-            values[degree] = next;
-            slopes[degree] = degree as f64 * (values[degree - 1] - x * next) * reciprocal;
+    // k = 2..=64; precompute the two fixed recurrence ratios so the hot
+    // degree loop uses multiplications instead of a division per term.
+    const RATIOS: [(f64, f64); 63] = {
+        let mut ratios = [(0.0, 0.0); 63];
+        let mut i = 0;
+        while i < ratios.len() {
+            let k = (i + 2) as f64;
+            ratios[i] = ((2.0 * k - 1.0) / k, (k - 1.0) / k);
+            i += 1;
         }
-        return (values, slopes);
+        ratios
+    };
+    let reciprocal = 1.0 / ((1.0 - x) * (1.0 + x));
+    values[0] = x.atanh();
+    values[1] = x * values[0] - 1.0;
+    slopes[0] = reciprocal;
+    slopes[1] = (values[0] - x * values[1]) * reciprocal;
+    for (index, &(a, b)) in RATIOS[..n - 1].iter().enumerate() {
+        let degree = index + 2;
+        let next = a * x * values[degree - 1] - b * values[degree - 2];
+        values[degree] = next;
+        slopes[degree] = degree as f64 * (values[degree - 1] - x * next) * reciprocal;
     }
-    if x.is_finite() {
-        s::lqmns(
-            0,
-            n as i32,
-            if x < -1.0 { -x } else { x },
-            &mut values,
-            &mut slopes,
-        );
-        if x < -1.0 {
-            for degree in 0..=n {
-                let phase = if degree % 2 == 0 { -1.0 } else { 1.0 };
-                values[degree] *= phase;
-                slopes[degree] *= -phase;
-            }
-        }
-    } else {
-        values.fill(f64::NAN);
-        slopes.fill(f64::NAN);
-    }
-    (values, slopes)
+    Some((values, slopes))
 }
 pub(crate) fn assoc_legendre_q_all(n: usize, m: usize, x: f64) -> (Vec<Vec<f64>>, Vec<Vec<f64>>) {
     // Interior real arguments admit a joint order/degree recurrence. Computing

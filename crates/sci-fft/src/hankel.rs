@@ -91,7 +91,11 @@ fn transform(
                 _ => Err(Error::NonFiniteEvaluation),
             }?;
             let zp = gamma::loggamma(xp, y)?;
-            let zm = gamma::loggamma(xm, y)?;
+            let zm = if bias == 0.0 {
+                zp
+            } else {
+                gamma::loggamma(xm, y)?
+            };
             let log = num_complex::Complex64::new(
                 match zp.re - zm.re + LN_2 * bias {
                     value if value.is_finite() => Ok(value),
@@ -289,7 +293,11 @@ pub fn fhtoffset(dln: f64, mu: f64, initial: f64, bias: f64) -> Result<f64> {
         _ => Err(Error::NonFiniteEvaluation),
     }?;
     let zp = gamma::loggamma(xp, y)?;
-    let zm = gamma::loggamma(xm, y)?;
+    let zm = if bias == 0.0 {
+        zp
+    } else {
+        gamma::loggamma(xm, y)?
+    };
     let phase = match (LN_2 - initial) / dln + (zp.im + zm.im) / PI {
         value if value.is_finite() => Ok(value),
         _ => Err(Error::NonFiniteEvaluation),

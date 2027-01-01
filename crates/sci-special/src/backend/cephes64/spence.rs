@@ -64,13 +64,14 @@ pub fn spence(x: f64) -> f64 {
 
         let mut y = -w * polevl(w, &A, 7) / polevl(w, &B, 7);
 
-        if flag & 1 != 0 {
-            y = (M_PI * M_PI) / 6.0 - x.ln() * (1.0 - x).ln() - y;
-        }
-
-        if flag & 2 != 0 {
+        if flag != 0 {
             let z = x.ln();
-            y = -0.5 * z * z - y;
+            if flag & 1 != 0 {
+                y = (M_PI * M_PI) / 6.0 - z * (1.0 - x).ln() - y;
+            }
+            if flag & 2 != 0 {
+                y = -0.5 * z * z - y;
+            }
         }
 
         y

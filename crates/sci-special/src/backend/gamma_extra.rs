@@ -52,6 +52,9 @@ real_kernel! {
             }
         }
         if m == 0.0 { product }
+        else if (0.1..=32.0).contains(&a) && (0.1..=32.0).contains(&(a + m)) && product.is_finite() {
+            product * (cephes64::gamma_moderate_positive(a + m) / cephes64::gamma_moderate_positive(a))
+        }
         else if a > 1e4 && m.abs() <= 1.0 {
             product * a.powf(m) * (1.0 + m * (m - 1.0) / (2.0 * a)
                 + m * (m - 1.0) * (m - 2.0) * (3.0 * m - 1.0) / (24.0 * a * a)

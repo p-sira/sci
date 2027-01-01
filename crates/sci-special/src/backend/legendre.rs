@@ -30,6 +30,18 @@ fn associated(n: u32, m: i32, x: f64, sine: f64, spherical: bool) -> f64 {
     value
 }
 
+// Restrict reciprocal multiplication to short recurrences. Longer ones
+// retain division to avoid accumulating rounding error near roots.
+const INVERSE: [f64; 33] = {
+    let mut values = [0.0; 33];
+    let mut j = 1;
+    while j < values.len() {
+        values[j] = 1.0 / j as f64;
+        j += 1;
+    }
+    values
+};
+
 /// Unnormalized degree recurrence for moderate degree and order:
 /// P_m^m = (-1)^m (2m-1)!! sin^m, then
 /// (l-m) P_l^m = (2l-1) x P_(l-1)^m - (l+m-1) P_(l-2)^m (DLMF 14.10.3),
@@ -38,41 +50,25 @@ fn associated(n: u32, m: i32, x: f64, sine: f64, spherical: bool) -> f64 {
 /// `associated_degrees` and its logarithms and exponential are unnecessary.
 /// Returns `None` when the result is zero or not a normal number, leaving
 /// those cases to the scaled recurrence.
-fn associated_direct(n: u32, m: i32, x: f64, sine: f64, spherical: bool) -> Option<f64> {
+#[inline]
+pub(crate) fn associated_direct(n: u32, m: i32, x: f64, sine: f64, spherical: bool) -> Option<f64> {
     let order = m.unsigned_abs();
-    if order > 40 || n > 200 || order > n || sine < 1e-6 {
+    if n as usize >= INVERSE.len() || order > n || sine < 1e-6 {
         return None;
     }
-    let mut diagonal = sine.powi(order as i32);
-    for k in 1..=order {
-        diagonal *= (2 * k - 1) as f64;
-    }
-    if order % 2 == 1 {
-        diagonal = -diagonal;
-    }
-    let (mut previous, mut current) = (0.0, diagonal);
-    for degree in order + 1..=n {
-        let next = ((2 * degree - 1) as f64 * x * current - (degree + order - 1) as f64 * previous)
-            / (degree - order) as f64;
-        previous = current;
-        current = next;
-    }
-    // (n-|m|)!/(n+|m|)! as a product of reciprocals of n-|m|+1..=n+|m|.
-    let ratio = || {
-        let mut product = 1.0;
-        for k in n - order + 1..=n + order {
-            product /= k as f64;
+    let mut previous = direct_diagonal(order, sine);
+    let mut current = previous;
+    if n > order {
+        current = (2 * order + 1) as f64 * x * previous;
+        for degree in order + 2..=n {
+            let next = ((2 * degree - 1) as f64 * x * current
+                - (degree + order - 1) as f64 * previous)
+                * INVERSE[(degree - order) as usize];
+            previous = current;
+            current = next;
         }
-        product
-    };
-    let parity = if m < 0 && order % 2 == 1 { -1.0 } else { 1.0 };
-    let value = if spherical {
-        parity * current * ((2.0 * n as f64 + 1.0) / (4.0 * PI) * ratio()).sqrt()
-    } else if m < 0 {
-        parity * current * ratio()
-    } else {
-        current
-    };
+    }
+    let value = direct_value(n, m, current, spherical);
     value.is_normal().then_some(value)
 }
 
@@ -143,7 +139,7 @@ fn direct_value(degree: u32, m: i32, current: f64, spherical: bool) -> f64 {
 
 /// Evaluates P_k^m for every degree k in `first..=n` in a single pass of the
 /// degree recurrence, passing `(k, value)` to `emit`. Each value is
-/// bit-identical to a separate evaluation at degree k.
+/// evaluated with the same normalization as the scalar path.
 fn associated_degrees(
     n: u32,
     m: i32,

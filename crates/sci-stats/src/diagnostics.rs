@@ -43,6 +43,7 @@ fn transform_plot(
             std_dev: 1.,
         },
     )?;
+    let correlate = inference::correlate_with(&plot.theoretical)?;
     let mut lambdas = Vec::with_capacity(count);
     let mut correlations = Vec::with_capacity(count);
     for i in 0..count {
@@ -57,7 +58,7 @@ fn transform_plot(
         // Both power transforms are monotone increasing. Sorting once suffices.
         let transformed = transform(&plot.ordered, lambda)?;
         lambdas.push(lambda);
-        correlations.push(inference::correlation(&plot.theoretical, &transformed)?);
+        correlations.push(correlate(&transformed)?);
     }
     Ok(TransformPlot {
         lambdas,
@@ -374,11 +375,9 @@ pub fn boxcox_normmax(values: &[f64], lower: f64, upper: f64, method: BoxCoxMeth
                     std_dev: 1.,
                 },
             )?;
+            let correlate = inference::correlate_with(&plot.theoretical)?;
             bounded_minimum(lower, upper, |l| {
-                Ok(-inference::correlation(
-                    &plot.theoretical,
-                    &boxcox(&plot.ordered, l)?,
-                )?)
+                Ok(-correlate(&boxcox(&plot.ordered, l)?)?)
             })
         }
     }

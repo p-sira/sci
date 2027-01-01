@@ -5782,6 +5782,31 @@ pub(super) fn pbdv(
     return;
 }
 
+// The cylinder series advance the gamma argument by half a unit. Reuse
+// the two fractional parts when they match exactly, retaining gamma2's
+// descending product order and its special handling of poles and reflection.
+#[derive(Default)]
+struct CylinderGamma([(f64, f64); 2]);
+
+impl CylinderGamma {
+    fn term(&mut self, m: i32, x: f64) -> f64 {
+        if x <= 1.0 || x == x.trunc() {
+            return gamma2(x);
+        }
+        let n = x as i32;
+        let fraction = x - n as f64;
+        let cached = &mut self.0[(m & 1) as usize];
+        if cached.0 != fraction {
+            *cached = (fraction, gamma2(fraction));
+        }
+        let mut product = 1.0;
+        for k in 1..=n {
+            product *= x - k as f64;
+        }
+        cached.1 * product
+    }
+}
+
 pub(super) fn dvsa(mut x: f64, mut va: f64) -> f64 {
     let mut m: i32 = 0;
     let mut ep: f64 = 0.0;
@@ -5829,10 +5854,11 @@ pub(super) fn dvsa(mut x: f64, mut va: f64) -> f64 {
                     pd = g0;
                     r = 1.0f64;
                     m = 1;
+                    let mut gamma = CylinderGamma::default();
                     while (m <= 250) {
                         {
                             vm = (0.5f64 * (((m) as f64) - va));
-                            gm = gamma2(vm);
+                            gm = gamma.term(m, vm);
                             r = ((((-r) * sq2) * x) / ((m) as f64));
                             r1 = (gm * r);
                             pd += r1;
@@ -6238,10 +6264,11 @@ pub(super) fn vvsa(mut x: f64, mut va: f64) -> f64 {
             r = 1.0f64;
             fac = 1.0f64;
             let mut m: i32 = 1;
+            let mut gamma = CylinderGamma::default();
             while (m <= 250) {
                 {
                     vm = (0.5f64 * (((m) as f64) - va));
-                    gm = gamma2(vm);
+                    gm = gamma.term(m, vm);
                     r = (((r * sq2) * x) / ((m) as f64));
                     fac = (-fac);
                     gw = ((fac * sv) + 1.0f64);
