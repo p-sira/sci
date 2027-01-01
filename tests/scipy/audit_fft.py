@@ -6,10 +6,10 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 names=set(re.findall(r'^- \[`(\w+)`\]',(ROOT/'function_coverages/scipy_function_list/scipy.fft.md').read_text(),re.M))
 source='\n'.join(p.read_text() for p in (ROOT/'crates/sci-fft/src').glob('*.rs'))
-exported=set(re.findall(r'pub fn (\w+)\(',source))|{'fft','ifft','rfft'}
+exported=set(re.findall(r'pub fn (\w+)(?:<[^>]*>)?\(',source))|{'fft','ifft','rfft'}
 assert 'pub use fourier::{fft, ifft, rfft};' in source
 periodic_source=(ROOT/'crates/sci-fft/src/periodic.rs').read_text()
-periodic=set(re.findall(r'pub fn (\w+)\(',periodic_source))
+periodic=set(re.findall(r'pub fn (\w+)(?:<[^>]*>)?\(',periodic_source))
 assert periodic=={'diff','hilbert','ihilbert','tilbert','itilbert','shift','cc_diff','cs_diff','sc_diff','ss_diff'}
 assert periodic.isdisjoint(names)
 exported-=periodic
@@ -21,7 +21,8 @@ counts=Counter(c['api'] for c in cases)
 assert set(counts)==exported
 assert all(counts[name]>=4 for name in exported)
 tests=(ROOT/'tests/fft_extended.rs').read_text()
-for name in exported:assert f'f::{name}(' in tests,(name,'missing public test')
+for name in exported:
+    assert re.search(rf'\bf::(?:fourier|real|hankel|utilities)::{name}\(', tests), (name, 'missing public test')
 remaining=names-exported
 report=(ROOT/'function_coverages/FFT_COVERAGE.md').read_text()
 assert all(f'`{name}`' in report for name in remaining)
@@ -35,7 +36,7 @@ counts=Counter(c['api'] for c in cases)
 assert set(counts)==periodic
 assert all(counts[name]>=4 for name in periodic)
 tests=(ROOT/'tests/fft_periodic.rs').read_text()
-for name in periodic:assert f'f::{name}(' in tests,(name,'missing public test')
+for name in periodic:assert f'f::utilities::{name}(' in tests,(name,'missing public test')
 assert all(f'`{name}`' in report for name in periodic)
 text=(ROOT/'function_coverages/scipy_function_list/scipy.fftpack.md').read_text()
 main=text.split('### scipy.fftpack\n',1)[1].split('### scipy.fftpack.convolve',1)[0]
